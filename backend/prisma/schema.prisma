@@ -1,0 +1,208 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  DEVOTEE
+  PANDIT
+  SUPPORT
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum KYCStatus {
+  NOT_SUBMITTED
+  PENDING_VERIFICATION
+  VERIFIED
+  REJECTED
+}
+
+enum PujaType {
+  ONLINE
+  OFFLINE_TEMPLE
+  OFFLINE_HOME
+}
+
+enum BookingStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  INITIATED
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id            String         @id @default(uuid())
+  mobile        String         @unique
+  email         String?        @unique
+  name          String?
+  role          Role           @default(DEVOTEE)
+  isVerified    Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  panditProfile PanditProfile?
+  bookings      Booking[]      @relation("DevoteeBookings")
+  reviews       Review[]
+  otpLogs       OTPLog[]
+
+  @@index([mobile])
+  @@index([role])
+}
+
+model PanditProfile {
+  id                String       @id @default(uuid())
+  userId            String       @unique
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  specializations   String[]
+  languages         String[]
+  experienceYears   Int
+  address           String
+  city              String
+  templeAffiliation String?
+  kycStatus         KYCStatus    @default(NOT_SUBMITTED)
+  idProofType       String?
+  idProofUrl        String?
+  profilePhotoUrl   String?
+  ratingAvg         Float        @default(5.0)
+  ratingCount       Int          @default(0)
+  isAvailable       Boolean      @default(true)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  assignedBookings  Booking[]    @relation("PanditAssignedBookings")
+
+  @@index([city])
+  @@index([kycStatus])
+}
+
+model Temple {
+  id             String      @id @default(uuid())
+  name           String
+  deity          String
+  city           String
+  state          String
+  address        String
+  description    String
+  timings        String
+  darshanLiveUrl String?
+  imageUrl       String
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  pujas          Puja[]
+
+  @@index([city])
+}
+
+model Puja {
+  id              String         @id @default(uuid())
+  templeId        String?
+  temple          Temple?        @relation(fields: [templeId], references: [id], onDelete: SetNull)
+  name            String
+  category        String
+  description     String
+  significance    String
+  samagriIncluded String[]
+  durationMinutes Int
+  basePrice       Float
+  allowedTypes    PujaType[]
+  imageUrl        String
+  faqs            Json?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  bookings        Booking[]
+
+  @@index([category])
+  @@index([templeId])
+}
+
+model Booking {
+  id             String          @id @default(uuid())
+  bookingNumber  String          @unique
+  userId         String
+  user           User            @relation("DevoteeBookings", fields: [userId], references: [id])
+  panditId       String?
+  pandit         PanditProfile?  @relation("PanditAssignedBookings", fields: [panditId], references: [id])
+  pujaId         String
+  puja           Puja            @relation(fields: [pujaId], references: [id])
+  pujaType       PujaType
+  bookingDate    DateTime
+  timeSlot       String
+  
+  // Devotee and Yajman Details
+  yajmanName     String
+  gotra          String?
+  devoteePhone   String
+  specialNotes   String?
+  livestreamUrl  String?
+
+  // Financial Breakdown (18% GST Compliance)
+  basePrice      Float
+  gstAmount      Float
+  platformFee    Float
+  totalAmount    Float
+
+  status         BookingStatus   @default(PENDING_PAYMENT)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  payment        Payment?
+  review         Review?
+
+  @@index([userId])
+  @@index([panditId])
+  @@index([status])
+}
+
+model Payment {
+  id               String         @id @default(uuid())
+  bookingId        String         @unique
+  booking          Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  razorpayOrderId  String         @unique
+  razorpayPayId    String?        @unique
+  razorpaySign     String?
+  amount           Float
+  currency         String         @default("INR")
+  status           PaymentStatus  @default(INITIATED)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+}
+
+model Review {
+  id         String    @id @default(uuid())
+  bookingId  String    @unique
+  booking    Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User      @relation(fields: [userId], references: [id])
+  rating     Int
+  comment    String
+  createdAt  DateTime  @default(now())
+}
+
+model OTPLog {
+  id        String    @id @default(uuid())
+  userId    String?
+  user      User?     @relation(fields: [userId], references: [id])
+  mobile    String
+  otpCode   String
+  expiresAt DateTime
+  verified  Boolean   @default(false)
+  createdAt DateTime  @default(now())
+
+  @@index([mobile])
+}
