@@ -9,19 +9,20 @@ export default function Navbar() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
   useEffect(() => {
-    const stored = localStorage.getItem('user_data');
+    // Reads session data for the current tab
+    const stored = sessionStorage.getItem('user_data');
     if (stored) {
       try {
         setUser(JSON.parse(stored));
       } catch (e) {
-        localStorage.removeItem('user_data');
+        sessionStorage.removeItem('user_data');
       }
     }
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('auth_token');
-    localStorage.removeItem('user_data');
+    sessionStorage.removeItem('auth_token');
+    sessionStorage.removeItem('user_data');
     setUser(null);
     window.location.href = '/';
   };

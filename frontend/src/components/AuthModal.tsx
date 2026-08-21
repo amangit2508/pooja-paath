@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { X, Phone, KeyRound, Flame, MessageSquare, Smartphone, Loader2, ArrowRight } from 'lucide-react';
+import { X, User, KeyRound, Flame, MessageSquare, Smartphone, Loader2, ArrowRight } from 'lucide-react';
 import { apiClient } from '../lib/api';
 
 interface AuthModalProps {
@@ -11,6 +11,7 @@ interface AuthModalProps {
 
 export default function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModalProps) {
   const [step, setStep] = useState<'PHONE' | 'OTP'>('PHONE');
+  const [fullName, setFullName] = useState('');
   const [mobileNumber, setMobileNumber] = useState('');
   const [otpChannel, setOtpChannel] = useState<'SMS' | 'WHATSAPP'>('SMS');
   const [otpCode, setOtpCode] = useState('');
@@ -18,7 +19,6 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModal
   const [error, setError] = useState<string | null>(null);
   const [resendTimer, setResendTimer] = useState(30);
 
-  // Timer countdown for Resend OTP
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (step === 'OTP' && resendTimer > 0) {
@@ -33,7 +33,11 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModal
     e.preventDefault();
     setError(null);
 
-    // Validate 10-digit Indian phone number
+    if (!fullName.trim()) {
+      setError('Please enter your full name');
+      return;
+    }
+
     const cleanNumber = mobileNumber.replace(/\D/g, '');
     if (cleanNumber.length !== 10 || !/^[6-9]/.test(cleanNumber)) {
       setError('Please enter a valid 10-digit Indian mobile number');
@@ -73,11 +77,12 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModal
       const res = await apiClient.post('/auth/otp/verify', {
         mobile: formattedMobile,
         otpCode,
+        name: fullName.trim(),
       });
 
       const { token, user } = res.data;
-      localStorage.setItem('auth_token', token);
-      localStorage.setItem('user_data', JSON.stringify(user));
+      sessionStorage.setItem('auth_token', token);
+      sessionStorage.setItem('user_data', JSON.stringify(user));
 
       onLoginSuccess(user);
       onClose();
@@ -91,6 +96,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModal
 
   const resetForm = () => {
     setStep('PHONE');
+    setFullName('');
     setMobileNumber('');
     setOtpCode('');
     setError(null);
@@ -116,7 +122,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModal
             <Flame className="w-7 h-7 text-amber-300 fill-amber-300" />
           </div>
           <h2 className="text-xl font-bold">Sign In to YatraPuja</h2>
-          <p className="text-xs text-amber-200 mt-1">Access your bookings & Vedic puja offerings</p>
+          <p className="text-xs text-amber-200 mt-1">Access your spiritual bookings & offerings</p>
         </div>
 
         {/* Modal Body */}
@@ -129,6 +135,26 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModal
 
           {step === 'PHONE' ? (
             <form onSubmit={handleSendOTP} className="space-y-4">
+              {/* Full Name Input */}
+              <div>
+                <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-2">
+                  Your Full Name
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 absolute left-3.5 top-3.5 text-stone-400" />
+                  <input
+                    type="text"
+                    placeholder="e.g. Rahul Sharma"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    className="w-full pl-10 pr-4 py-3 bg-stone-50 border border-stone-300 rounded-xl text-stone-900 text-sm focus:outline-amber-600 focus:bg-white transition"
+                    autoFocus
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* Mobile Number Input */}
               <div>
                 <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-2">
                   Mobile Number
@@ -144,13 +170,12 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModal
                     value={mobileNumber}
                     onChange={(e) => setMobileNumber(e.target.value)}
                     className="w-full pl-16 pr-4 py-3 bg-stone-50 border border-stone-300 rounded-xl text-stone-900 text-sm focus:outline-amber-600 focus:bg-white transition"
-                    autoFocus
                     required
                   />
                 </div>
               </div>
 
-              {/* Delivery Channel Radio */}
+              {/* Channel Selector */}
               <div>
                 <label className="block text-xs font-semibold text-stone-600 mb-2">
                   Receive OTP via:
@@ -197,10 +222,6 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModal
                   </>
                 )}
               </button>
-
-              <p className="text-[11px] text-stone-500 text-center leading-relaxed">
-                By continuing, you agree to our Terms of Service & Privacy Policy.
-              </p>
             </form>
           ) : (
             <form onSubmit={handleVerifyOTP} className="space-y-4">
@@ -232,7 +253,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModal
                   />
                 </div>
                 <p className="text-xs text-stone-500 mt-1.5 text-center">
-                  Sent to +91 {mobileNumber} via {otpChannel}
+                  Sent to +91 {mobileNumber}
                 </p>
               </div>
 
@@ -246,11 +267,10 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModal
                     <Loader2 className="w-4 h-4 animate-spin" /> Verifying...
                   </>
                 ) : (
-                  'Verify & Log In'
+                  `Verify & Sign in as ${fullName}`
                 )}
               </button>
 
-              {/* Resend Action */}
               <div className="text-center pt-2">
                 {resendTimer > 0 ? (
                   <span className="text-xs text-stone-500">
@@ -262,7 +282,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModal
                     onClick={handleSendOTP}
                     className="text-xs font-bold text-amber-700 hover:underline"
                   >
-                    Didn't receive OTP? Resend Now
+                    Resend OTP
                   </button>
                 )}
               </div>
